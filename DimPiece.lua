@@ -26,14 +26,15 @@ local BOSSES = {
 local cfg = {
     farmMob = false,
     farmBoss = false,
+    autoEquip = true,
     noclip = true,
     mob = MOBS[1],
     boss = BOSSES[1],
     weapon = "None",
-    travel = "WalkTo",
+    travel = "Tween",
     method = "Behind",
     dist = 4,
-    speed = 65
+    speed = 75
 }
 
 local lockedTarget = nil
@@ -48,19 +49,26 @@ local gui = Instance.new("ScreenGui", game:GetService("CoreGui"))
 gui.Name = "HubUI"
 gui.ResetOnSpawn = false
 
+-- Circular Cero ("C") Logo Toggle Button (Draggable)
 local pill = Instance.new("TextButton", gui)
-pill.Size = UDim2.new(0, 75, 0, 28)
-pill.Position = UDim2.new(0.5, -37, 0.04, 0)
+pill.Size = UDim2.new(0, 46, 0, 46)
+pill.Position = UDim2.new(0.12, 0, 0.15, 0)
 pill.BackgroundColor3 = C_BG
-pill.Text = "UI: ON"
+pill.Text = "C"
 pill.TextColor3 = C_GREEN
-pill.Font = Enum.Font.GothamBold
-pill.TextSize = 12
+pill.Font = Enum.Font.GothamBlack
+pill.TextSize = 22
+pill.Active = true
+pill.Draggable = true
 Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
 
+local pillStroke = Instance.new("UIStroke", pill)
+pillStroke.Color = C_GREEN
+pillStroke.Thickness = 2
+
 local main = Instance.new("Frame", gui)
-main.Size = UDim2.new(0, 430, 0, 275)
-main.Position = UDim2.new(0.5, -215, 0.5, -137)
+main.Size = UDim2.new(0, 430, 0, 280)
+main.Position = UDim2.new(0.5, -215, 0.5, -140)
 main.BackgroundColor3 = C_BG
 main.Active = true
 main.Draggable = true
@@ -68,7 +76,8 @@ Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
 
 pill.MouseButton1Click:Connect(function()
     main.Visible = not main.Visible
-    pill.Text = main.Visible and "UI: ON" or "UI: OFF"
+    pillStroke.Color = main.Visible and C_GREEN or C_RED
+    pill.TextColor3 = main.Visible and C_GREEN or Color3.fromRGB(160, 160, 170)
 end)
 local side = Instance.new("Frame", main)
 side.Size = UDim2.new(0, 115, 1, -16)
@@ -79,15 +88,14 @@ Instance.new("UICorner", side).CornerRadius = UDim.new(0, 8)
 local header = Instance.new("TextLabel", side)
 header.Size = UDim2.new(1, 0, 0, 32)
 header.BackgroundTransparency = 1
-header.Text = "AUTOFARM"
+header.Text = "CERO HUB"
 header.TextColor3 = C_GREEN
 header.Font = Enum.Font.GothamBold
 header.TextSize = 13
 
--- Live Status Label in Sidebar
 local statusLbl = Instance.new("TextLabel", side)
-statusLbl.Size = UDim2.new(1, -10, 0, 60)
-statusLbl.Position = UDim2.new(0, 5, 1, -66)
+statusLbl.Size = UDim2.new(1, -10, 0, 62)
+statusLbl.Position = UDim2.new(0, 5, 1, -68)
 statusLbl.BackgroundColor3 = C_BG
 statusLbl.Text = "Status:\nIdle"
 statusLbl.TextColor3 = Color3.fromRGB(180, 180, 190)
@@ -110,7 +118,7 @@ local function createTab(name, order)
     page.Position = UDim2.new(0, 6, 0, 6)
     page.BackgroundTransparency = 1
     page.ScrollBarThickness = 3
-    page.CanvasSize = UDim2.new(0, 0, 0, 340)
+    page.CanvasSize = UDim2.new(0, 0, 0, 390)
     page.Visible = (order == 1)
     pages[name] = page
 
@@ -167,9 +175,10 @@ local function addToggle(parent, y, label, default, callback)
     end)
 end
 
-local function addDropdown(parent, y, titleText, getItems, defaultText, onSelect)
+local function addDropdown(parent, y, titleText, getItems, defaultText, onSelect, hasRefresh)
+    local btnWidth = hasRefresh and UDim2.new(1, -46, 0, 36) or UDim2.new(1, -6, 0, 36)
     local btn = Instance.new("TextButton", parent)
-    btn.Size = UDim2.new(1, -6, 0, 36)
+    btn.Size = btnWidth
     btn.Position = UDim2.new(0, 3, 0, y)
     btn.BackgroundColor3 = C_ROW
     btn.Text = "  " .. titleText .. ": " .. defaultText .. "  ▼"
@@ -188,32 +197,55 @@ local function addDropdown(parent, y, titleText, getItems, defaultText, onSelect
     list.ScrollBarThickness = 3
     Instance.new("UICorner", list).CornerRadius = UDim.new(0, 6)
 
+    local function populate()
+        for _, c in ipairs(list:GetChildren()) do
+            if c:IsA("TextButton") then c:Destroy() end
+        end
+        local items = getItems()
+        list.CanvasSize = UDim2.new(0, 0, 0, #items * 26)
+        for i, item in ipairs(items) do
+            local opt = Instance.new("TextButton", list)
+            opt.Size = UDim2.new(1, 0, 0, 26)
+            opt.Position = UDim2.new(0, 0, 0, (i - 1) * 26)
+            opt.BackgroundTransparency = 1
+            opt.Text = "  " .. item.label
+            opt.TextXAlignment = Enum.TextXAlignment.Left
+            opt.TextColor3 = Color3.fromRGB(230, 230, 230)
+            opt.Font = Enum.Font.Gotham
+            opt.TextSize = 11
+            opt.ZIndex = 11
+            opt.MouseButton1Click:Connect(function()
+                btn.Text = "  " .. titleText .. ": " .. item.label .. "  ▼"
+                list.Visible = false
+                onSelect(item)
+            end)
+        end
+    end
+
+    if hasRefresh then
+        local refBtn = Instance.new("TextButton", parent)
+        refBtn.Size = UDim2.new(0, 36, 0, 36)
+        refBtn.Position = UDim2.new(1, -39, 0, y)
+        refBtn.BackgroundColor3 = C_ROW
+        refBtn.Text = "↻"
+        refBtn.TextColor3 = C_GREEN
+        refBtn.Font = Enum.Font.GothamBold
+        refBtn.TextSize = 16
+        Instance.new("UICorner", refBtn).CornerRadius = UDim.new(0, 6)
+
+        refBtn.MouseButton1Click:Connect(function()
+            local items = getItems()
+            if #items > 0 then
+                btn.Text = "  " .. titleText .. ": " .. items[1].label .. "  ▼"
+                onSelect(items[1])
+            end
+            if list.Visible then populate() end
+        end)
+    end
+
     btn.MouseButton1Click:Connect(function()
         list.Visible = not list.Visible
-        if list.Visible then
-            for _, c in ipairs(list:GetChildren()) do
-                if c:IsA("TextButton") then c:Destroy() end
-            end
-            local items = getItems()
-            list.CanvasSize = UDim2.new(0, 0, 0, #items * 26)
-            for i, item in ipairs(items) do
-                local opt = Instance.new("TextButton", list)
-                opt.Size = UDim2.new(1, 0, 0, 26)
-                opt.Position = UDim2.new(0, 0, 0, (i - 1) * 26)
-                opt.BackgroundTransparency = 1
-                opt.Text = "  " .. item.label
-                opt.TextXAlignment = Enum.TextXAlignment.Left
-                opt.TextColor3 = Color3.fromRGB(230, 230, 230)
-                opt.Font = Enum.Font.Gotham
-                opt.TextSize = 11
-                opt.ZIndex = 11
-                opt.MouseButton1Click:Connect(function()
-                    btn.Text = "  " .. titleText .. ": " .. item.label .. "  ▼"
-                    list.Visible = false
-                    onSelect(item)
-                end)
-            end
-        end
+        if list.Visible then populate() end
     end)
 end
 
@@ -291,7 +323,7 @@ end)
 addDropdown(farmTab, 46, "Select Boss", function() return BOSSES end, cfg.boss.label, function(item)
     cfg.boss = item
     lockedTarget = nil
-end)
+end, false)
 
 addToggle(farmTab, 92, "Farm Mobs (Priority 2)", false, function(v)
     cfg.farmMob = v
@@ -301,18 +333,14 @@ end)
 addDropdown(farmTab, 134, "Select Mob", function() return MOBS end, cfg.mob.label, function(item)
     cfg.mob = item
     lockedTarget = nil
+end, false)
+
+-- Settings Tab
+addToggle(setTab, 4, "Auto Equip Weapon", true, function(v)
+    cfg.autoEquip = v
 end)
 
-addDropdown(setTab, 4, "Travel Method", function()
-    return {
-        {name = "WalkTo", label = "WalkTo (Ground)"},
-        {name = "Tween", label = "Tween (Air Flight)"}
-    }
-end, "WalkTo (Ground)", function(item)
-    cfg.travel = item.name
-end)
-
-addDropdown(setTab, 46, "Select Weapon", function()
+addDropdown(setTab, 46, "Weapon", function()
     local tools, seen = {}, {}
     for _, container in ipairs({LP.Backpack, LP.Character}) do
         if container then
@@ -326,11 +354,20 @@ addDropdown(setTab, 46, "Select Weapon", function()
     end
     if #tools == 0 then table.insert(tools, {name = "None", label = "No Tools Found"}) end
     return tools
-end, "Click to Pick", function(item)
+end, "Click or Refresh", function(item)
     cfg.weapon = item.name
-end)
+end, true)
 
-addDropdown(setTab, 88, "Hit Position", function()
+addDropdown(setTab, 88, "Travel Method", function()
+    return {
+        {name = "Tween", label = "Tween (Air Flight)"},
+        {name = "WalkTo", label = "WalkTo (Ground)"}
+    }
+end, "Tween (Air Flight)", function(item)
+    cfg.travel = item.name
+end, false)
+
+addDropdown(setTab, 130, "Hit Position", function()
     return {
         {name = "Behind", label = "Behind"},
         {name = "Above", label = "Above"},
@@ -338,17 +375,17 @@ addDropdown(setTab, 88, "Hit Position", function()
     }
 end, "Behind", function(item)
     cfg.method = item.name
-end)
+end, false)
 
-addSlider(setTab, 130, "Distance Offset", 1, 15, cfg.dist, function(v)
+addSlider(setTab, 172, "Distance Offset", 1, 15, cfg.dist, function(v)
     cfg.dist = v
 end)
 
-addSlider(setTab, 186, "Tween Speed", 30, 150, cfg.speed, function(v)
+addSlider(setTab, 228, "Tween Speed", 25, 200, cfg.speed, function(v)
     cfg.speed = v
 end)
 
-addToggle(setTab, 242, "Noclip (Tween Mode)", true, function(v)
+addToggle(setTab, 284, "Noclip (Tween Mode)", true, function(v)
     cfg.noclip = v
 end)
 local function getOffsetCFrame()
@@ -387,6 +424,25 @@ local function findClosest(targetName)
     return closest
 end
 
+local function equipSelectedWeapon(char, hum)
+    if not cfg.autoEquip then return end
+    if cfg.weapon ~= "None" then
+        local tool = char:FindFirstChild(cfg.weapon) or LP.Backpack:FindFirstChild(cfg.weapon)
+        if tool and tool.Parent == LP.Backpack then
+            hum:EquipTool(tool)
+        end
+    else
+        -- Auto-pick first available tool if none selected yet
+        if not char:FindFirstChildOfClass("Tool") then
+            local firstTool = LP.Backpack:FindFirstChildOfClass("Tool")
+            if firstTool then
+                cfg.weapon = firstTool.Name
+                hum:EquipTool(firstTool)
+            end
+        end
+    end
+end
+
 RunService.Stepped:Connect(function()
     if (cfg.farmMob or cfg.farmBoss) and cfg.travel == "Tween" and cfg.noclip and LP.Character then
         for _, part in ipairs(LP.Character:GetDescendants()) do
@@ -411,6 +467,9 @@ task.spawn(function()
             continue
         end
 
+        -- Continuously keep weapon equipped while farming (even after respawn)
+        equipSelectedWeapon(char, hum)
+
         -- Boss Priority 1
         if cfg.farmBoss then
             local b = findClosest(cfg.boss.name)
@@ -434,17 +493,15 @@ task.spawn(function()
 
             if cfg.travel == "WalkTo" then
                 if dist > 6 then
-                    hum.WalkToPoint = Vector3.new(goal.Position.X, hrp.Position.Y, goal.Position.Z)
+                    hum:MoveTo(Vector3.new(goal.Position.X, hrp.Position.Y, goal.Position.Z))
                     if hrp.AssemblyLinearVelocity.Magnitude < 2 and tick() - lastJump > 0.7 then
                         lastJump = tick()
                         hum.Jump = true
                     end
                 else
-                    hum.WalkToPoint = hrp.Position
                     hrp.CFrame = goal
                 end
             else
-                -- Smooth CFrame step (same method from your working script, controlled speed)
                 hrp.AssemblyLinearVelocity = Vector3.zero
                 if dist > 4 then
                     local step = math.min(dist, cfg.speed * 0.05)
@@ -454,13 +511,8 @@ task.spawn(function()
                 end
             end
 
-            -- Auto-Equip & Attack
             if dist <= 10 and tick() - lastAttack >= 0.12 then
                 lastAttack = tick()
-                if cfg.weapon ~= "None" then
-                    local tool = char:FindFirstChild(cfg.weapon) or LP.Backpack:FindFirstChild(cfg.weapon)
-                    if tool and tool.Parent == LP.Backpack then hum:EquipTool(tool) end
-                end
                 local equipped = char:FindFirstChildOfClass("Tool")
                 if equipped then equipped:Activate() end
             end
