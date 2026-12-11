@@ -404,16 +404,7 @@ local function isAlive(model)
     if not model or model.Parent ~= workspace then return false end
     local hum = model:FindFirstChildOfClass("Humanoid")
     local tHrp = model:FindFirstChild("HumanoidRootPart")
-    if not hum or hum.Health <= 0 or not tHrp then return false end
-
-    -- Ignore shop/quest NPCs that use ProximityPrompts, ClickDetectors, or Dialogs
-    if model:FindFirstChildWhichIsA("ProximityPrompt", true)
-    or model:FindFirstChildWhichIsA("ClickDetector", true)
-    or model:FindFirstChildWhichIsA("Dialog", true) then
-        return false
-    end
-
-    return true
+    return hum ~= nil and hum.Health > 0 and tHrp ~= nil
 end
 
 local function findClosest(targetName)
@@ -433,3 +424,100 @@ local function findClosest(targetName)
     end
     return closest
 end
+
+local function equipSelectedWeapon(char, hum)
+    if not cfg.autoEquip then return end
+    if cfg.weapon ~= "None" then
+        local tool = char:FindFirstChild(cfg.weapon) or LP.Backpack:FindFirstChild(cfg.weapon)
+        if tool and tool.Parent == LP.Backpack then
+            hum:EquipTool(tool)
+        end
+    else
+        if not char:FindFirstChildOfClass("Tool") then
+            local firstTool = LP.Backpack:FindFirstChildOfClass("Tool")
+            if firstTool then
+                cfg.weapon = firstTool.Name
+                hum:EquipTool(firstTool)
+            end
+        end
+    end
+end
+
+RunService.Stepped:Connect(function()
+    if (cfg.farmMob or cfg.farmBoss) and cfg.travel == "Tween" and cfg.noclip and LP.Character then
+        for _, part in ipairs(LP.Character:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide = false end
+        end
+    end
+end)
+
+task.spawn(function()
+    local lastAttack = 0
+    local lastJump = 0
+
+    while gui.Parent do
+        local char = LP.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+        if not hrp or not hum or (not cfg.farmBoss and not cfg.farmMob) then
+            lockedTarget = nil
+            statusLbl.Text = "Status:\nIdle"
+            task.wait(0.1)
+            continue
+        end
+
+        equipSelectedWeapon(char, hum)
+
+        -- Boss Priority 1
+        if cfg.farmBoss then
+            local b = findClosest(cfg.boss.name)
+            if b then lockedTarget = b end
+        end
+
+        -- Lock target until dead
+        if not isAlive(lockedTarget) then
+            lockedTarget = nil
+            if cfg.farmBoss then lockedTarget = findClosest(cfg.boss.name) end
+            if not lockedTarget and cfg.farmMob then lockedTarget = findClosest(cfg.mob.name) end
+        end
+
+        if lockedTarget and isAlive(lockedTarget) then
+            local tHrp = lockedTarget.HumanoidRootPart
+            local goal = tHrp.CFrame * getOffsetCFrame()
+            local diff = goal.Position - hrp.Position
+            local dist = diff.Magnitude
+
+            statusLbl.Text = "Target:\n" .. lockedTarget.Name .. "\n(" .. math.floor(dist) .. "m)"
+
+            if cfg.travel == "WalkTo" then
+                if dist > 6 then
+                    hum:MoveTo(Vector3.new(goal.Position.X, hrp.Position.Y, goal.Position.Z))
+                    if hrp.AssemblyLinearVelocity.Magnitude < 2 and tick() - lastJump > 0.7 then
+                        lastJump = tick()
+                        hum.Jump = true
+                    end
+                else
+                    hrp.CFrame = goal
+                end
+            else
+                hrp.AssemblyLinearVelocity = Vector3.zero
+                if dist > 4 then
+                    local step = math.min(dist, cfg.speed * 0.05)
+                    hrp.CFrame = CFrame.new(hrp.Position + diff.Unit * step) * goal.Rotation
+                else
+                    hrp.CFrame = goal
+                end
+            end
+
+            if dist <= 10 and tick() - lastAttack >= 0.12 then
+                lastAttack = tick()
+                local equipped = char:FindFirstChildOfClass("Tool")
+                if equipped then equipped:Activate() end
+            end
+        else
+            statusLbl.Text = "Status:\nWaiting for spawn..."
+        end
+        task.wait(0.05)
+    end
+end)
