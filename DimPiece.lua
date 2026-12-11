@@ -50,7 +50,6 @@ local gui = Instance.new("ScreenGui", game:GetService("CoreGui"))
 gui.Name = "HubUI"
 gui.ResetOnSpawn = false
 
--- Circular Cero ("C") Logo Toggle Button (Draggable)
 local pill = Instance.new("TextButton", gui)
 pill.Size = UDim2.new(0, 46, 0, 46)
 pill.Position = UDim2.new(0.12, 0, 0.15, 0)
@@ -336,7 +335,6 @@ addDropdown(farmTab, 134, "Select Mob", function() return MOBS end, cfg.mob.labe
     lockedTarget = nil
 end, false)
 
--- Settings Tab
 addToggle(setTab, 4, "Auto Equip Weapon", true, function(v)
     cfg.autoEquip = v
 end)
@@ -402,6 +400,9 @@ end
 
 local function isAlive(model)
     if not model or model.Parent ~= workspace then return false end
+    local npcFolder = workspace:FindFirstChild("NPC")
+    if npcFolder and model:IsDescendantOf(npcFolder) then return false end
+
     local hum = model:FindFirstChildOfClass("Humanoid")
     local tHrp = model:FindFirstChild("HumanoidRootPart")
     return hum ~= nil and hum.Health > 0 and tHrp ~= nil
@@ -455,68 +456,76 @@ task.spawn(function()
     local lastAttack = 0
     local lastJump = 0
 
-    while gui.Parent do
-        local char = LP.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
+    while gui and gui.Parent do
+        local ok, err = pcall(function()
+            local char = LP.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
 
-        if not hrp or not hum or (not cfg.farmBoss and not cfg.farmMob) then
-            lockedTarget = nil
-            statusLbl.Text = "Status:\nIdle"
-            task.wait(0.1)
-            continue
-        end
+            if not cfg.farmBoss and not cfg.farmMob then
+                lockedTarget = nil
+                statusLbl.Text = "Status:\nIdle"
+                return
+            end
 
-        equipSelectedWeapon(char, hum)
+            if not hrp or not hum then
+                statusLbl.Text = "Status:\nRespawning..."
+                return
+            end
 
-        -- Boss Priority 1
-        if cfg.farmBoss then
-            local b = findClosest(cfg.boss.name)
-            if b then lockedTarget = b end
-        end
+            equipSelectedWeapon(char, hum)
 
-        -- Lock target until dead
-        if not isAlive(lockedTarget) then
-            lockedTarget = nil
-            if cfg.farmBoss then lockedTarget = findClosest(cfg.boss.name) end
-            if not lockedTarget and cfg.farmMob then lockedTarget = findClosest(cfg.mob.name) end
-        end
+            if cfg.farmBoss then
+                local b = findClosest(cfg.boss.name)
+                if b then lockedTarget = b end
+            end
 
-        if lockedTarget and isAlive(lockedTarget) then
-            local tHrp = lockedTarget.HumanoidRootPart
-            local goal = tHrp.CFrame * getOffsetCFrame()
-            local diff = goal.Position - hrp.Position
-            local dist = diff.Magnitude
+            if not isAlive(lockedTarget) then
+                lockedTarget = nil
+                if cfg.farmBoss then lockedTarget = findClosest(cfg.boss.name) end
+                if not lockedTarget and cfg.farmMob then lockedTarget = findClosest(cfg.mob.name) end
+            end
 
-            statusLbl.Text = "Target:\n" .. lockedTarget.Name .. "\n(" .. math.floor(dist) .. "m)"
+            if lockedTarget and isAlive(lockedTarget) then
+                local tHrp = lockedTarget.HumanoidRootPart
+                local goal = tHrp.CFrame * getOffsetCFrame()
+                local diff = goal.Position - hrp.Position
+                local dist = diff.Magnitude
 
-            if cfg.travel == "WalkTo" then
-                if dist > 6 then
-                    hum:MoveTo(Vector3.new(goal.Position.X, hrp.Position.Y, goal.Position.Z))
-                    if hrp.AssemblyLinearVelocity.Magnitude < 2 and tick() - lastJump > 0.7 then
-                        lastJump = tick()
-                        hum.Jump = true
+                statusLbl.Text = "Target:\n" .. lockedTarget.Name .. "\n(" .. math.floor(dist) .. "m)"
+
+                if cfg.travel == "WalkTo" then
+                    if dist > 6 then
+                        hum:MoveTo(Vector3.new(goal.Position.X, hrp.Position.Y, goal.Position.Z))
+                        if hrp.AssemblyLinearVelocity.Magnitude < 2 and tick() - lastJump > 0.7 then
+                            lastJump = tick()
+                            hum.Jump = true
+                        end
+                    else
+                        hrp.CFrame = goal
                     end
                 else
-                    hrp.CFrame = goal
+                    hrp.AssemblyLinearVelocity = Vector3.zero
+                    if dist > 4 then
+                        local step = math.min(dist, cfg.speed * 0.05)
+                        hrp.CFrame = CFrame.new(hrp.Position + diff.Unit * step) * goal.Rotation
+                    else
+                        hrp.CFrame = goal
+                    end
+                end
+
+                if dist <= 10 and tick() - lastAttack >= 0.12 then
+                    lastAttack = tick()
+                    local equipped = char:FindFirstChildOfClass("Tool")
+                    if equipped then equipped:Activate() end
                 end
             else
-                hrp.AssemblyLinearVelocity = Vector3.zero
-                if dist > 4 then
-                    local step = math.min(dist, cfg.speed * 0.05)
-                    hrp.CFrame = CFrame.new(hrp.Position + diff.Unit * step) * goal.Rotation
-                else
-                    hrp.CFrame = goal
-                end
+                statusLbl.Text = "Status:\nWaiting for spawn..."
             end
+        end)
 
-            if dist <= 10 and tick() - lastAttack >= 0.12 then
-                lastAttack = tick()
-                local equipped = char:FindFirstChildOfClass("Tool")
-                if equipped then equipped:Activate() end
-            end
-        else
-            statusLbl.Text = "Status:\nWaiting for spawn..."
+        if not ok then
+            statusLbl.Text = "Err:\n" .. tostring(err):sub(1, 30)
         end
         task.wait(0.05)
     end
