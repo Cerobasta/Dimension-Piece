@@ -20,7 +20,7 @@ local BOSSES = {
     {name = "Rayleigh", label = "Rayleigh"},
     {name = "SnakeEmpress", label = "SnakeEmpress"},
     {name = "Ulquioree", label = "Ulquioree"},
-    {name = "Mihawk", label = "Mihawk"}
+    {name = "Mihawk", label = "Mihawk"},
     {name = "Saber", label = "Saber"}
 }
 
