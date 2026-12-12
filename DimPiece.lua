@@ -23,7 +23,8 @@ local BOSSES = {
     {name = "Ulquioree", label = "Ulquioree"},
     {name = "Mihawk", label = "Mihawk"},
     {name = "Saber", label = "Saber"},
-    {name = "FallenEspadaNPC", label = "FallenEspadaNPC"}
+    {name = "FallenEspadaNPC", label = "FallenEspadaNPC"},
+    {name = "Ichigo", label = "Ichigo"}
 }
 
 local cfg = {
