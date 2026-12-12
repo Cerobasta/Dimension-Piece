@@ -21,7 +21,8 @@ local BOSSES = {
     {name = "SnakeEmpress", label = "SnakeEmpress"},
     {name = "Ulquioree", label = "Ulquioree"},
     {name = "Mihawk", label = "Mihawk"},
-    {name = "Saber", label = "Saber"}
+    {name = "Saber", label = "Saber"},
+    {name = "FallenEspadaNPC", label = "FallenEspadaNPC"}
 }
 
 local cfg = {
