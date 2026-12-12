@@ -11,7 +11,8 @@ local MOBS = {
     {name = "Bandit", label = "Bandit (Lv1+)"},
     {name = "WinterMercenary", label = "WinterMercenary (Lv250+)"},
     {name = "Swordswoman", label = "Swordswoman (Lv750+)"},
-    {name = "SoulReaper", label = "SoulReaper (Lv1750+)"}
+    {name = "SoulReaper", label = "SoulReaper (Lv1750+)"},
+    {name = "FallenEspada", label = "FallenEspada (Boss)"}
 }
 
 local BOSSES = {
