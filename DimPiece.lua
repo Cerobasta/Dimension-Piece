@@ -191,7 +191,7 @@ local function addDropdown(parent, y, titleText, getItems, defaultText, onSelect
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
 
     local list = Instance.new("ScrollingFrame", parent)
-    list.Size = UDim2.new(1, -6, 0, 105)
+    list.Size = UDim2.new(1, -6, 0, 135)
     list.Position = UDim2.new(0, 3, 0, y + 38)
     list.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
     list.Visible = false
